@@ -1,0 +1,86 @@
+===== 1. ALTER: додавання, значення за замовчуванням і видалення стовпця
+-- після ADD COLUMN: наявні рядки отримали NULL
+ code | description 
+------+-------------
+ DB   | 
+ OS   | 
+
+-- після SET DEFAULT: DEFAULT діє лише на нові рядки (NET), старі (OS) лишаються NULL
+ code |        description         
+------+----------------------------
+ DB   | Проєктування реляційних БД
+ NET  | опис відсутній
+ OS   | 
+
+-- після DROP COLUMN: стовпця немає, введений опис курсу DB втрачено
+  column_name  
+---------------
+ course_id
+ department_id
+ code
+ title
+ credits
+ tuition_fee
+
+===== 2. TRUNCATE і DROP на тимчасовій таблиці
+ рядків до TRUNCATE 
+--------------------
+                  3
+
+ рядків після TRUNCATE 
+-----------------------
+                     0
+
+-- структура збереглася: таблиця існує, і в неї можна вставляти (id знову з 1)
+ column_name | data_type 
+-------------+-----------
+ id          | integer
+ msg         | text
+
+ id |      msg       
+----+----------------
+  1 | після TRUNCATE
+
+-- після DROP: таблиці немає разом зі структурою
+ test_log після DROP 
+---------------------
+ 
+
+psql:alter.sql:51: ERROR:  relation "test_log" does not exist
+LINE 1: SELECT * FROM test_log;
+                      ^
+===== 3. DROP / TRUNCATE таблиці, на яку посилається зовнішній ключ
+psql:alter.sql:54: ERROR:  cannot drop table college.departments because other objects depend on it
+DETAIL:  constraint fk_courses_department on table college.courses depends on table college.departments
+HINT:  Use DROP ... CASCADE to drop the dependent objects too.
+psql:alter.sql:55: ERROR:  cannot drop table library.book because other objects depend on it
+DETAIL:  constraint fk_book_author_book on table library.book_author depends on table library.book
+constraint fk_copy_book on table library.copy depends on table library.book
+constraint fk_reservation_book on table library.reservation depends on table library.book
+HINT:  Use DROP ... CASCADE to drop the dependent objects too.
+psql:alter.sql:56: ERROR:  cannot truncate a table referenced in a foreign key constraint
+DETAIL:  Table "courses" references "departments".
+HINT:  Truncate table "courses" at the same time, or use TRUNCATE ... CASCADE.
+-- DROP ... CASCADE видаляє не courses, а лише обмеження fk_courses_department
+psql:alter.sql:60: NOTICE:  drop cascades to constraint fk_courses_department on table college.courses
+ departments |     courses     | рядків у courses | FK лишилось 
+-------------+-----------------+------------------+-------------
+             | college.courses |                3 |           0
+
+===== 4. Небезпечні зміни структури
+-- звуження типу: дані, що не вміщуються, не дають виконати ALTER
+psql:alter.sql:69: ERROR:  value too long for type character varying(5)
+-- зміна типу з USING: ALTER проходить, але копійки мовчки округлено
+ code | tuition_fee 
+------+-------------
+ DB   |        1251
+ NET  |           0
+ OS   |        1000
+
+-- SET NOT NULL на стовпці, де вже є NULL (дата народження невідома)
+psql:alter.sql:78: ERROR:  column "birth_date" of relation "students" contains null values
+===== Транзакцію відкочено: структура відповідає schema.sql
+ таблиць у college і library 
+-----------------------------
+                          12
+
